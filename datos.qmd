@@ -1,0 +1,1880 @@
+---
+format: 
+  html:
+    layout: full
+---
+# Fuentes de datos
+
+Los **datos fisicoquímicos** comprenden mediciones de pH, conductividad eléctrica, alcalinidad y turbidez, fueron recolectados a partir de los registros históricos del [portal de datos](https://portal.gemstat.org/applications/public.html?publicuser=PublicUser) de la platagorma global GEMStat y de los reportes operativos de la empresa SAMEEP. 
+
+Complementariamente, la **información hidrológica** necesaria para el análisis se obtuvo mediante la [API](https://alerta.ina.gob.ar/pub/gui/apibase) del Instituto Nacional del Agua (INA), específicamente en lo referente a los registros de altura hidrométrica de las estaciones locales.
+
+# Alcances
+
+En pos de analizar la confluencia de los rios Paraná y Paraguay el área de estudio abarca las estaciones de Itatí (Corrientes), Isla del Cerrito (Chaco), Barranqueras (Chaco) y Empedrado (Corrientes).
+
+```{python}
+#| echo: false
+import folium
+m = folium.Map(location=[-27.481434319702984, -58.8726640642534], zoom_start=9)
+
+# resistencia
+resistencia = folium.CircleMarker(
+    location=[-27.47236241214449, -58.906646788414236],
+    radius=5,  # Size in pixels
+    tooltip="Barranqueras",
+    color="black",  # Outer ring color
+    fill=True,
+    fill_color="#FF33CC",  # Inner fill color
+    fill_opacity=0.6,
+    weight=2  # Outline thickness
+).add_to(m)
+
+# itati
+itati = folium.CircleMarker(
+    location=[-27.26639, -58.24444],
+    radius=5,  # Size in pixels
+    tooltip="Itatí",
+    color="black",  # Outer ring color
+    fill=True,
+    fill_color="#FF33CC",  # Inner fill color
+    fill_opacity=0.6,
+    weight=2  # Outline thickness
+).add_to(m)
+
+# isla del cerrito
+isla = folium.CircleMarker(
+    location=[-27.28917, -58.61],
+    radius=5,  # Size in pixels
+    tooltip="Isla del Cerrito",
+    color="black",  # Outer ring color
+    fill=True,
+    fill_color="#FF33CC",  # Inner fill color
+    fill_opacity=0.6,
+    weight=2  # Outline thickness
+).add_to(m)
+
+# empedrado
+empedrado = folium.CircleMarker(
+    location=[-27.9588, -58.81994],
+    radius=5,  # Size in pixels
+    tooltip="Empedrado",
+    color="black",  # Outer ring color
+    fill=True,
+    fill_color="#FF33CC",  # Inner fill color
+    fill_opacity=0.6,
+    weight=2  # Outline thickness
+).add_to(m)
+
+# 3. Render the map
+m
+```
+
+Los puntos corresponden a los sitios de muestreo aproximados.
+
+# Series temporales de turbidez
+
+Se representan los datos correspondientes a turbidez provinientes de las bases de datos de SAMEEP y GEMSTAT para el período 2017-2022.
+
+**Aclaración**: los valores correspondientes a Isla del Cerrito se reportan como mayores a 1000 NTU.
+
+```{python}
+#| echo: false
+#| label: fig-serie-temporal
+#| fig-cap: "Serie temporal de turbidez para las distintas estaciones."
+import pandas as pd
+import plotly.express as px
+df = pd.read_excel('datos/GEMSTAT_SAMEEP.xlsx')
+parametro_objetivo = 'TURB'
+df_filtrado = df[(df['Parámetro'] == parametro_objetivo) & (df['Estación'] != 'Corrientes')].sort_values('Fecha')
+
+colores_manuales = [
+    '#FFB7EC', 
+    '#FF33CC',
+    '#7030A0', 
+    '#000000',
+    '#c994c7'
+]
+
+fig = px.line(
+    df_filtrado, 
+    x='Fecha', 
+    y='Valor', 
+    color='Estación',
+    template='plotly_white',
+    color_discrete_sequence=colores_manuales
+)
+
+
+fig.update_traces(
+    line=dict(width=1.5),
+    marker=dict(size=4)
+)
+
+fig.update_layout(
+    template='plotly_white',
+    margin=dict(l=10, r=10, t=50, b=10),
+    plot_bgcolor='white'
+)
+
+fig.update_xaxes(
+    showline=True, 
+    linewidth=1.5,     
+    linecolor='black', 
+    mirror=True,       
+    ticks='outside' 
+)
+
+fig.update_yaxes(
+    showline=True, 
+    linewidth=1.5, 
+    linecolor='black', 
+    mirror=True,        
+    gridcolor='rgba(0,0,0,0.05)' 
+)
+
+```
+
+Siguiendo el cauce de ambos ríos puede observarse un claro fenómeno de mezcla y dilución de los sedimentos.
+
+Niveles muy bajos de turbidez (NTU) correspondientes a Itatí se encuentran con valores altos de Isla del Cerrito. Estos caudales se mezclan resultando en niveles altos para la zona de Barranqueras, pero que se diluye aguas abajo en la zona de Empedrado.
+
+Para cada estación se observa además la existencia de un fenómeno estacional, habiendo períodos de baja turbidez entre mayo y diciembre y períodos de alta turbidez entre diciembre y mayo.
+
+```{python}
+#| echo: false
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+df = pd.read_excel('datos//GEMSTAT_SAMEEP_ALTURAS.xlsx')
+```
+
+
+# Estadísticos descriptivos e histogramas por estación
+
+Al estar trabajando con grandes volúmenes de información localizada en distintos lugares estos permiten una lectura más rápida y simplificar la interpretación de la información.
+
+# pH
+
+```{python}
+#| echo: false
+#| fig-cap: "Estadísticos descriptivos de pH por estación."
+#| label: fig-descriptivos-ph
+import pandas as pd
+import plotly.express as px
+import matplotlib.pyplot as plt
+df_stats = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df_pH = df_stats.groupby("Estación")["pH"].describe().round(2).rename(
+    columns = {
+    'count': 'Datos',
+    'mean': 'Promedio',
+    'std': 'Desviacion',
+    'min': 'Minimo',
+    '25%': '25%',
+    '50%': 'Mediana',
+    '75%': '75%',
+    'max': 'Máximo',
+}).rename_axis(None)
+df_pH
+```
+
+```{python}
+#| echo: false
+#| fig-cap: "Histogramas de pH."
+#| label: fig-histogramas-ph
+import pandas as pd
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import matplotlib.pyplot as plt
+
+fig = make_subplots(rows=2, cols=2)
+
+df_stats = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+
+df_itati = df_stats[df_stats['Estación'] == "Itatí"]
+df_isla = df_stats[df_stats['Estación'] == "Isla del Cerrito"]
+df_barranqueras = df_stats[df_stats['Estación'] == "Barranqueras"]
+df_empedrado = df_stats[df_stats['Estación'] == "Empedrado"]
+
+fig.add_trace(go.Histogram(x=df_itati["pH"], name='Itatí', marker_color='#FFB7EC'),  row=1, col=1)
+fig.add_trace(go.Histogram(x=df_isla["pH"], name='Isla del Cerrito', marker_color='#FF33CC'),  row=1, col=2)
+fig.add_trace(go.Histogram(x=df_barranqueras["pH"], name='Barranqueras', marker_color='#7030A0'),  row=2, col=1)
+fig.add_trace(go.Histogram(x=df_empedrado["pH"], name='Empedrado', marker_color='#000000'),  row=2, col=2)
+
+fig.update_layout(
+    template='plotly_white',
+    margin=dict(l=10, r=10, t=50, b=10),
+    plot_bgcolor='white'
+)
+
+fig.update_xaxes(
+    showline=True, 
+    linewidth=1.5,     
+    linecolor='black', 
+    mirror=True,       
+    ticks='outside',
+    showgrid=True,
+    gridwidth=1,
+    gridcolor='LightGray'
+    )
+
+fig.update_yaxes(
+    showline=True, 
+    linewidth=1.5, 
+    linecolor='black', 
+    mirror=True,
+    showgrid=True,
+    gridwidth=1,
+    gridcolor='LightGray'
+)
+
+fig.show()
+```
+
+# Turbidez
+
+```{python}
+#| echo: false
+#| fig-cap: "Estadísticos descriptivos de turbidez por estación."
+#| label: fig-descriptivos-turbidez
+import pandas as pd
+import plotly.express as px
+import matplotlib.pyplot as plt
+
+df_stats = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df_turbidez = df_stats.groupby("Estación")["Turbidez"].describe().round(2).rename(
+    columns = {
+    'count': 'Datos',
+    'mean': 'Promedio',
+    'std': 'Desviacion',
+    'min': 'Minimo',
+    '25%': '25%',
+    '50%': 'Mediana',
+    '75%': '75%',
+    'max': 'Máximo',
+}).rename_axis(None)
+df_turbidez
+```
+
+Se observa nuevamente el efecto de dilución y mezcla, presentandose los valores más altos Barranqueras e Isla del Cerrito, y los más bajos en Empedrado e Itatí. Los valores promedio siguen la misma tendencia.
+
+```{python}
+#| echo: false
+#| fig-cap: "Histogramas de turbidez."
+#| label: fig-histogramas-turbidez
+import pandas as pd
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import matplotlib.pyplot as plt
+
+fig = make_subplots(rows=2, cols=2)
+
+df_stats = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+
+df_itati = df_stats[df_stats['Estación'] == "Itatí"]
+df_isla = df_stats[df_stats['Estación'] == "Isla del Cerrito"]
+df_barranqueras = df_stats[df_stats['Estación'] == "Barranqueras"]
+df_empedrado = df_stats[df_stats['Estación'] == "Empedrado"]
+
+fig.add_trace(go.Histogram(x=df_itati["Turbidez"], name='Itatí', marker_color='#FFB7EC'),  row=1, col=1)
+fig.add_trace(go.Histogram(x=df_isla["Turbidez"], name='Isla del Cerrito', marker_color='#FF33CC', xbins_start = 0, nbinsx = 15 ),  row=1, col=2)
+fig.add_trace(go.Histogram(x=df_barranqueras["Turbidez"], name='Barranqueras', marker_color='#7030A0'),  row=2, col=1)
+fig.add_trace(go.Histogram(x=df_empedrado["Turbidez"], name='Empedrado', marker_color='#000000'),  row=2, col=2)
+
+fig.update_layout(
+    template='plotly_white',
+    margin=dict(l=10, r=10, t=50, b=10),
+    plot_bgcolor='white'
+)
+
+fig.update_xaxes(
+    showline=True, 
+    linewidth=1.5,     
+    linecolor='black', 
+    mirror=True,       
+    ticks='outside',
+    showgrid=True,
+    gridwidth=1,
+    gridcolor='LightGray'
+    )
+
+fig.update_yaxes(
+    showline=True, 
+    linewidth=1.5, 
+    linecolor='black', 
+    mirror=True,
+    showgrid=True,
+    gridwidth=1,
+    gridcolor='LightGray'
+)
+
+fig.show()
+```
+
+# Altura
+
+```{python}
+#| echo: false
+#| fig-cap: "Estadísticos descriptivos de altura por estación."
+#| label: fig-descriptivos-altura
+import pandas as pd
+import plotly.express as px
+import matplotlib.pyplot as plt
+
+df_stats = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df_altura = df_stats.groupby("Estación")["Altura"].describe().round(2).rename(
+    columns = {
+    'count': 'Datos',
+    'mean': 'Promedio',
+    'std': 'Desviacion',
+    'min': 'Minimo',
+    '25%': '25%',
+    '50%': 'Mediana',
+    '75%': '75%',
+    'max': 'Máximo',
+}).rename_axis(None)
+df_altura
+```
+
+
+```{python}
+#| echo: false
+#| fig-cap: "Histogramas de Altura."
+#| label: fig-histogramas-altura
+import pandas as pd
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import matplotlib.pyplot as plt
+
+fig = make_subplots(rows=2, cols=2)
+
+df_stats = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+
+df_itati = df_stats[df_stats['Estación'] == "Itatí"]
+df_isla = df_stats[df_stats['Estación'] == "Isla del Cerrito"]
+df_barranqueras = df_stats[df_stats['Estación'] == "Barranqueras"]
+df_empedrado = df_stats[df_stats['Estación'] == "Empedrado"]
+
+fig.add_trace(go.Histogram(x=df_itati["Altura"], name='Itatí', marker_color='#FFB7EC'),  row=1, col=1)
+fig.add_trace(go.Histogram(x=df_isla["Altura"], name='Isla del Cerrito', marker_color='#FF33CC'),  row=1, col=2)
+fig.add_trace(go.Histogram(x=df_barranqueras["Altura"], name='Barranqueras', marker_color='#7030A0'),  row=2, col=1)
+fig.add_trace(go.Histogram(x=df_empedrado["Altura"], name='Empedrado', marker_color='#000000'),  row=2, col=2)
+
+fig.update_layout(
+    template='plotly_white',
+    margin=dict(l=10, r=10, t=50, b=10),
+    plot_bgcolor='white'
+)
+
+fig.update_xaxes(
+    showline=True, 
+    linewidth=1.5,     
+    linecolor='black', 
+    mirror=True,       
+    ticks='outside',
+    showgrid=True,
+    gridwidth=1,
+    gridcolor='LightGray'
+    )
+
+fig.update_yaxes(
+    showline=True, 
+    linewidth=1.5, 
+    linecolor='black', 
+    mirror=True,
+    showgrid=True,
+    gridwidth=1,
+    gridcolor='LightGray'
+)
+
+fig.show()
+```
+
+## Correlaciones
+
+Se presentan las correlaciones como matrices en forma de heatmap.
+
+### Empedrado
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Correlaciones para la estación de Empedrado."
+#| out-width: 100%
+#| label: fig-correlacion-empedrado
+df_estacion = df[df['Estación'] == 'Empedrado'][['Altura', 'pH', 'Turbidez']
+]
+corr_matrix = df_estacion.corr()
+mask = np.triu(np.ones_like(corr_matrix, dtype=bool), k=1)
+
+plt.figure(figsize=(5.5, 3.5))
+    
+
+sns.heatmap(
+    corr_matrix, 
+    mask=mask, 
+    cmap='RdPu',       
+    annot=True,        
+    fmt=".3f",         
+    vmin=-1, vmax=1,  
+    center=0,          
+    square=True,       
+    linewidths=.5,     
+    cbar_kws={"shrink": .8}
+)
+
+plt.xticks(rotation=45, ha='right')
+plt.tight_layout()
+
+plt.show()
+```
+
+Relacionando el valor de altura hidrométrica del río con aquel del caudal, se evidencia un efecto de dilución del pH a medida que aumenta el valor del río.
+
+### Isla del Cerrito
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Correlaciones para la estación de Isla del Cerrito."
+#| out-width: 100%
+#| label: fig-correlacion-isla
+df_estacion = df[df['Estación'] == 'Isla del Cerrito'][['Altura', 'pH', 'Turbidez']]
+
+corr_matrix = df_estacion.corr()
+mask = np.triu(np.ones_like(corr_matrix, dtype=bool), k=1)
+
+plt.figure(figsize=(5.5, 3.5))
+    
+
+sns.heatmap(
+    corr_matrix, 
+    mask=mask, 
+    cmap='RdPu',       
+    annot=True,        
+    fmt=".3f",         
+    vmin=-1, vmax=1,  
+    center=0,          
+    square=True,       
+    linewidths=.5,     
+    cbar_kws={"shrink": .8}
+)
+
+plt.xticks(rotation=45, ha='right')
+plt.tight_layout()
+
+plt.show()
+```
+
+En este caso no se evidencia un efecto de dilución con el pH, sino que en este caso este se encuentra levemente presente en relación a la turbidez.
+
+### Itatí
+```{python}
+#| echo: false
+#| fig-align: center
+#| fig-cap: "Correlaciones para la estación de Itatí."
+#| out-width: 100%
+#| label: fig-correlacion-itatí
+df_estacion = df[df['Estación'] == 'Itatí'][['Altura', 'pH', 'Turbidez']]
+
+corr_matrix = df_estacion.corr()
+mask = np.triu(np.ones_like(corr_matrix, dtype=bool), k=1)
+
+plt.figure(figsize=(5.5, 3.5))
+    
+
+sns.heatmap(
+    corr_matrix, 
+    mask=mask, 
+    cmap='RdPu',       
+    annot=True,        
+    fmt=".3f",         
+    vmin=-1, vmax=1,  
+    center=0,          
+    square=True,       
+    linewidths=.5,     
+    cbar_kws={"shrink": .8}
+)
+
+plt.xticks(rotation=45, ha='right')
+plt.tight_layout()
+
+plt.show()
+```
+
+Se evidencia un efecto de dilución aún más fuerte para el pH, no así para la turbidez.
+
+### Barranqueras
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Correlaciones para la estación de Barranqueras."
+#| out-width: 100%
+#| label: fig-correlacion-barranqueras
+df_estacion = df[df['Estación'] == 'Barranqueras'][['Altura', 'pH', 'Turbidez', 'Alcalinidad', 'Conductividad']]
+
+corr_matrix = df_estacion.corr()
+mask = np.triu(np.ones_like(corr_matrix, dtype=bool), k=1)
+
+plt.figure(figsize=(5.5, 3.5))
+    
+
+sns.heatmap(
+    corr_matrix, 
+    mask=mask, 
+    cmap='RdPu',       
+    annot=True,        
+    fmt=".3f",         
+    vmin=-1, vmax=1,  
+    center=0,          
+    square=True,       
+    linewidths=.5,     
+    cbar_kws={"shrink": .8}
+)
+
+plt.xticks(rotation=45, ha='right')
+plt.tight_layout()
+
+plt.show()
+```
+
+El efecto de la dilución es el más fuerte comparado a otras estaciones, extendiencose a pH, alcalinidad y conductividad. A su vez, se encuentran fuertes relaciones entre pH y alcalinidad, conductividad y alcalinidad, y alcalinidad y turbidez.
+
+## Descomposición de series temporales
+
+Los datos de series temporales pueden presentar diversos patrones, y a menudo resulta útil dividir una serie temporal en varios componentes, cada uno de los cuales representa una categoría de patrón subyacente.
+
+STL es un método versátil y robusto para descomponer series temporales. STL es un acrónimo de "Descomposición estacional y de tendencia mediante Loess", mientras que Loess es un método para estimar relaciones no lineales.
+
+A continuación se presentan las descomposiciones de series de tiempo de distintos parámetros por el método clásico y por STL. 
+
+### Turbidez
+
+#### Clásico
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Descomposición de series de tiempo para la turbidez en Barranqueras."
+#| out-width: 100%
+#| label: fig-desc-turb
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import seasonal_decompose, STL
+from statsmodels.tsa.stattools import adfuller
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+df = pd.read_excel('datos/SAMEEP 2017-2021.xlsx')
+df['dia'] = pd.to_datetime(df['dia'])
+
+# para valores duplicados tomo la media
+df = df.groupby('dia', as_index=True).mean(numeric_only=True)
+
+# necesito llenar los dias vacios con el promedio entre el dia anterior y el posterior
+df_llenado = df.asfreq('D')
+df_final = df_llenado.interpolate(method='linear')
+
+# genero time series
+ts = df_final['turb']
+
+# descomposición multiplicativa
+resultado = desc_mult = seasonal_decompose(ts, model = 'additive', period=365)
+
+# funcioncita para poder graficar usando plotly en lugar de matplotlib
+def plot_decomposition(resultado):
+
+    fig = make_subplots(
+        rows=4,
+        cols=1,
+        vertical_spacing=0.06
+    )
+
+    colors = ['#ff4d6d', '#c9184a', '#ff8fab', '#ffb3c1']
+    titles = ['Observado', 'Tendencia', 'Estacional', 'Residuo']
+
+    comps = [
+        resultado.observed,
+        resultado.trend,
+        resultado.seasonal,
+        resultado.resid
+    ]
+
+    for i, (comp, color, title) in enumerate(zip(comps, colors, titles), 1):
+
+        fig.add_trace(
+            go.Scatter(
+                x=comp.index,
+                y=comp,
+                line=dict(color=color, width=2)
+            ),
+            row=i,
+            col=1
+        )
+
+        # borde negro completo
+        fig.update_xaxes(
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+        fig.update_yaxes(
+            title_text=title,   # titulo nativo del eje
+            title_standoff=10,
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+    fig.update_layout(
+        template='plotly_white',
+        height=850,
+        width=780,
+        showlegend=False,
+        paper_bgcolor='white',
+        plot_bgcolor='white',
+        margin=dict(l=80, r=30, t=30, b=30)
+    )
+
+    fig.show()
+
+plot_decomposition(resultado)
+```
+
+#### STL
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Descomposición de series de tiempo para la turbidez en Barranqueras por STL."
+#| out-width: 100%
+#| label: fig-desc-turb-stl
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import seasonal_decompose, STL
+from statsmodels.tsa.stattools import adfuller
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+df = pd.read_excel('datos/SAMEEP 2017-2021.xlsx')
+df['dia'] = pd.to_datetime(df['dia'])
+
+# para valores duplicados tomo la media
+df = df.groupby('dia', as_index=True).mean(numeric_only=True)
+
+# necesito llenar los dias vacios con el promedio entre el dia anterior y el posterior
+df_llenado = df.asfreq('D')
+df_final = df_llenado.interpolate(method='linear')
+
+# genero time series
+ts = df_final['turb']
+
+# descomposición multiplicativa
+resultado = STL(ts, period=365, robust=True).fit()
+
+# funcioncita para poder graficar usando plotly en lugar de matplotlib
+def plot_decomposition(resultado):
+
+    fig = make_subplots(
+        rows=4,
+        cols=1,
+        vertical_spacing=0.06
+    )
+
+    colors = ['#ff4d6d', '#c9184a', '#ff8fab', '#ffb3c1']
+    titles = ['Observado', 'Tendencia', 'Estacional', 'Residuo']
+
+    comps = [
+        resultado.observed,
+        resultado.trend,
+        resultado.seasonal,
+        resultado.resid
+    ]
+
+    for i, (comp, color, title) in enumerate(zip(comps, colors, titles), 1):
+
+        fig.add_trace(
+            go.Scatter(
+                x=comp.index,
+                y=comp,
+                line=dict(color=color, width=2)
+            ),
+            row=i,
+            col=1
+        )
+
+        # borde negro completo
+        fig.update_xaxes(
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+        fig.update_yaxes(
+            title_text=title,   # titulo nativo del eje
+            title_standoff=10,
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+    fig.update_layout(
+        template='plotly_white',
+        height=850,
+        width=780,
+        showlegend=False,
+        paper_bgcolor='white',
+        plot_bgcolor='white',
+        margin=dict(l=80, r=30, t=30, b=30)
+    )
+
+    fig.show()
+
+plot_decomposition(resultado)
+```
+
+Es posible apreciar con mayor detalle la estacionalidad de la variación de la turbidez así como una clara tendencia ascendente.
+
+### Alcalinidad
+
+#### Clásico
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Descomposición de series de tiempo para alcalinidad en Barranqueras."
+#| out-width: 100%
+#| label: fig-desc-alc
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import seasonal_decompose, STL
+from statsmodels.tsa.stattools import adfuller
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+df = pd.read_excel('datos/SAMEEP 2017-2021.xlsx')
+df['dia'] = pd.to_datetime(df['dia'])
+
+# para valores duplicados tomo la media
+df = df.groupby('dia', as_index=True).mean(numeric_only=True)
+
+# necesito llenar los dias vacios con el promedio entre el dia anterior y el posterior
+df_llenado = df.asfreq('D')
+df_final = df_llenado.interpolate(method='linear')
+
+# genero time series
+ts = df_final['alc']
+
+# descomposición multiplicativa
+resultado = seasonal_decompose(ts, model = 'additive', period=365)
+
+# funcioncita para poder graficar usando plotly en lugar de matplotlib
+def plot_decomposition(resultado):
+
+    fig = make_subplots(
+        rows=4,
+        cols=1,
+        vertical_spacing=0.06
+    )
+
+    colors = ['#ff4d6d', '#c9184a', '#ff8fab', '#ffb3c1']
+    titles = ['Observado', 'Tendencia', 'Estacional', 'Residuo']
+
+    comps = [
+        resultado.observed,
+        resultado.trend,
+        resultado.seasonal,
+        resultado.resid
+    ]
+
+    for i, (comp, color, title) in enumerate(zip(comps, colors, titles), 1):
+
+        fig.add_trace(
+            go.Scatter(
+                x=comp.index,
+                y=comp,
+                line=dict(color=color, width=2)
+            ),
+            row=i,
+            col=1
+        )
+
+        # borde negro completo
+        fig.update_xaxes(
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+        fig.update_yaxes(
+            title_text=title,   # titulo nativo del eje
+            title_standoff=10,
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+    fig.update_layout(
+        template='plotly_white',
+        height=850,
+        width=780,
+        showlegend=False,
+        paper_bgcolor='white',
+        plot_bgcolor='white',
+        margin=dict(l=80, r=30, t=30, b=30)
+    )
+
+    fig.show()
+
+plot_decomposition(resultado)
+```
+
+#### STL
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Descomposición de series de tiempo para alcalinidad en Barranqueras por STL."
+#| out-width: 100%
+#| label: fig-desc-alc-stl
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import seasonal_decompose, STL
+from statsmodels.tsa.stattools import adfuller
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+df = pd.read_excel('datos/SAMEEP 2017-2021.xlsx')
+df['dia'] = pd.to_datetime(df['dia'])
+
+# para valores duplicados tomo la media
+df = df.groupby('dia', as_index=True).mean(numeric_only=True)
+
+# necesito llenar los dias vacios con el promedio entre el dia anterior y el posterior
+df_llenado = df.asfreq('D')
+df_final = df_llenado.interpolate(method='linear')
+
+# genero time series
+ts = df_final['alc']
+
+# descomposición multiplicativa
+resultado = STL(ts, period=365, robust=True).fit()
+
+# funcioncita para poder graficar usando plotly en lugar de matplotlib
+def plot_decomposition(resultado):
+
+    fig = make_subplots(
+        rows=4,
+        cols=1,
+        vertical_spacing=0.06
+    )
+
+    colors = ['#ff4d6d', '#c9184a', '#ff8fab', '#ffb3c1']
+    titles = ['Observado', 'Tendencia', 'Estacional', 'Residuo']
+
+    comps = [
+        resultado.observed,
+        resultado.trend,
+        resultado.seasonal,
+        resultado.resid
+    ]
+
+    for i, (comp, color, title) in enumerate(zip(comps, colors, titles), 1):
+
+        fig.add_trace(
+            go.Scatter(
+                x=comp.index,
+                y=comp,
+                line=dict(color=color, width=2)
+            ),
+            row=i,
+            col=1
+        )
+
+        # borde negro completo
+        fig.update_xaxes(
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+        fig.update_yaxes(
+            title_text=title,   # titulo nativo del eje
+            title_standoff=10,
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+    fig.update_layout(
+        template='plotly_white',
+        height=850,
+        width=780,
+        showlegend=False,
+        paper_bgcolor='white',
+        plot_bgcolor='white',
+        margin=dict(l=80, r=30, t=30, b=30)
+    )
+
+    fig.show()
+
+plot_decomposition(resultado)
+```
+
+No se aprecia algún tipo de estacionalidad, pero si una clara tendencia ascendente.
+
+### pH
+
+#### Clásico
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Descomposición de series de tiempo para pH en Barranqueras."
+#| out-width: 100%
+#| label: fig-desc-ph
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import seasonal_decompose, STL
+from statsmodels.tsa.stattools import adfuller
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+df = pd.read_excel('datos/SAMEEP 2017-2021.xlsx')
+df['dia'] = pd.to_datetime(df['dia'])
+
+# para valores duplicados tomo la media
+df = df.groupby('dia', as_index=True).mean(numeric_only=True)
+
+# necesito llenar los dias vacios con el promedio entre el dia anterior y el posterior
+df_llenado = df.asfreq('D')
+df_final = df_llenado.interpolate(method='linear')
+
+# genero time series
+ts = df_final['ph']
+
+# descomposición multiplicativa
+resultado = seasonal_decompose(ts, model = 'additive', period=365)
+
+# funcioncita para poder graficar usando plotly en lugar de matplotlib
+def plot_decomposition(resultado):
+
+    fig = make_subplots(
+        rows=4,
+        cols=1,
+        vertical_spacing=0.06
+    )
+
+    colors = ['#ff4d6d', '#c9184a', '#ff8fab', '#ffb3c1']
+    titles = ['Observado', 'Tendencia', 'Estacional', 'Residuo']
+
+    comps = [
+        resultado.observed,
+        resultado.trend,
+        resultado.seasonal,
+        resultado.resid
+    ]
+
+    for i, (comp, color, title) in enumerate(zip(comps, colors, titles), 1):
+
+        fig.add_trace(
+            go.Scatter(
+                x=comp.index,
+                y=comp,
+                line=dict(color=color, width=2)
+            ),
+            row=i,
+            col=1
+        )
+
+        # borde negro completo
+        fig.update_xaxes(
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+        fig.update_yaxes(
+            title_text=title,   # titulo nativo del eje
+            title_standoff=10,
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+    fig.update_layout(
+        template='plotly_white',
+        height=850,
+        width=780,
+        showlegend=False,
+        paper_bgcolor='white',
+        plot_bgcolor='white',
+        margin=dict(l=80, r=30, t=30, b=30)
+    )
+
+    fig.show()
+
+plot_decomposition(resultado)
+```
+
+#### STL
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Descomposición de series de tiempo para pH en Barranqueras por STL."
+#| out-width: 100%
+#| label: fig-desc-ph-stl
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import seasonal_decompose, STL
+from statsmodels.tsa.stattools import adfuller
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+df = pd.read_excel('datos/SAMEEP 2017-2021.xlsx')
+df['dia'] = pd.to_datetime(df['dia'])
+
+# para valores duplicados tomo la media
+df = df.groupby('dia', as_index=True).mean(numeric_only=True)
+
+# necesito llenar los dias vacios con el promedio entre el dia anterior y el posterior
+df_llenado = df.asfreq('D')
+df_final = df_llenado.interpolate(method='linear')
+
+# genero time series
+ts = df_final['ph']
+
+# descomposición multiplicativa
+resultado = STL(ts, period=365, robust=True).fit()
+
+# funcioncita para poder graficar usando plotly en lugar de matplotlib
+def plot_decomposition(resultado):
+
+    fig = make_subplots(
+        rows=4,
+        cols=1,
+        vertical_spacing=0.06
+    )
+
+    colors = ['#ff4d6d', '#c9184a', '#ff8fab', '#ffb3c1']
+    titles = ['Observado', 'Tendencia', 'Estacional', 'Residuo']
+
+    comps = [
+        resultado.observed,
+        resultado.trend,
+        resultado.seasonal,
+        resultado.resid
+    ]
+
+    for i, (comp, color, title) in enumerate(zip(comps, colors, titles), 1):
+
+        fig.add_trace(
+            go.Scatter(
+                x=comp.index,
+                y=comp,
+                line=dict(color=color, width=2)
+            ),
+            row=i,
+            col=1
+        )
+
+        # borde negro completo
+        fig.update_xaxes(
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+        fig.update_yaxes(
+            title_text=title,   # titulo nativo del eje
+            title_standoff=10,
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+    fig.update_layout(
+        template='plotly_white',
+        height=850,
+        width=780,
+        showlegend=False,
+        paper_bgcolor='white',
+        plot_bgcolor='white',
+        margin=dict(l=80, r=30, t=30, b=30)
+    )
+
+    fig.show()
+
+plot_decomposition(resultado)
+```
+
+No se aprecia algún tipo de estacionalidad, pero es destacable la presencia de un mínimo en los valores a finales del 2019.
+
+### Conductividad
+
+#### Clásico
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Descomposición de series de tiempo para conductividad en Barranqueras."
+#| out-width: 100%
+#| label: fig-desc-cond
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import seasonal_decompose, STL
+from statsmodels.tsa.stattools import adfuller
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+df = pd.read_excel('datos/SAMEEP 2017-2021.xlsx')
+df['dia'] = pd.to_datetime(df['dia'])
+
+# para valores duplicados tomo la media
+df = df[df['dia'] >= '2017-02-10']
+df = df.groupby('dia', as_index=True).mean(numeric_only=True)
+
+
+# necesito llenar los dias vacios con el promedio entre el dia anterior y el posterior
+df_llenado = df.asfreq('D')
+df_final = df_llenado.interpolate(method='linear')
+
+# genero time series
+ts = df_final['cond']
+
+# descomposición multiplicativa
+resultado = seasonal_decompose(ts, model = 'additive', period=365)
+
+# funcioncita para poder graficar usando plotly en lugar de matplotlib
+def plot_decomposition(resultado):
+
+    fig = make_subplots(
+        rows=4,
+        cols=1,
+        vertical_spacing=0.06
+    )
+
+    colors = ['#ff4d6d', '#c9184a', '#ff8fab', '#ffb3c1']
+    titles = ['Observado', 'Tendencia', 'Estacional', 'Residuo']
+
+    comps = [
+        resultado.observed,
+        resultado.trend,
+        resultado.seasonal,
+        resultado.resid
+    ]
+
+    for i, (comp, color, title) in enumerate(zip(comps, colors, titles), 1):
+
+        fig.add_trace(
+            go.Scatter(
+                x=comp.index,
+                y=comp,
+                line=dict(color=color, width=2)
+            ),
+            row=i,
+            col=1
+        )
+
+        # borde negro completo
+        fig.update_xaxes(
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+        fig.update_yaxes(
+            title_text=title,   # titulo nativo del eje
+            title_standoff=10,
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+    fig.update_layout(
+        template='plotly_white',
+        height=850,
+        width=780,
+        showlegend=False,
+        paper_bgcolor='white',
+        plot_bgcolor='white',
+        margin=dict(l=80, r=30, t=30, b=30)
+    )
+
+    fig.show()
+
+plot_decomposition(resultado)
+``` 
+
+#### STL
+
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Descomposición de series de tiempo para conductividad en Barranqueras por STL."
+#| out-width: 100%
+#| label: fig-desc-cond-stl
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import seasonal_decompose, STL
+from statsmodels.tsa.stattools import adfuller
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+df = pd.read_excel('datos/SAMEEP 2017-2021.xlsx')
+df['dia'] = pd.to_datetime(df['dia'])
+
+# para valores duplicados tomo la media
+df = df[df['dia'] >= '2017-02-10']
+df = df.groupby('dia', as_index=True).mean(numeric_only=True)
+
+# necesito llenar los dias vacios con el promedio entre el dia anterior y el posterior
+df_llenado = df.asfreq('D')
+df_final = df_llenado.interpolate(method='linear')
+
+# genero time series
+ts = df_final['ph']
+
+# descomposición multiplicativa
+resultado = STL(ts, period=365, robust=True).fit()
+
+# funcioncita para poder graficar usando plotly en lugar de matplotlib
+def plot_decomposition(resultado):
+
+    fig = make_subplots(
+        rows=4,
+        cols=1,
+        vertical_spacing=0.06
+    )
+
+    colors = ['#ff4d6d', '#c9184a', '#ff8fab', '#ffb3c1']
+    titles = ['Observado', 'Tendencia', 'Estacional', 'Residuo']
+
+    comps = [
+        resultado.observed,
+        resultado.trend,
+        resultado.seasonal,
+        resultado.resid
+    ]
+
+    for i, (comp, color, title) in enumerate(zip(comps, colors, titles), 1):
+
+        fig.add_trace(
+            go.Scatter(
+                x=comp.index,
+                y=comp,
+                line=dict(color=color, width=2)
+            ),
+            row=i,
+            col=1
+        )
+
+        # borde negro completo
+        fig.update_xaxes(
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+        fig.update_yaxes(
+            title_text=title,   # titulo nativo del eje
+            title_standoff=10,
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+    fig.update_layout(
+        template='plotly_white',
+        height=850,
+        width=780,
+        showlegend=False,
+        paper_bgcolor='white',
+        plot_bgcolor='white',
+        margin=dict(l=80, r=30, t=30, b=30)
+    )
+
+    fig.show()
+
+plot_decomposition(resultado)
+```
+
+Nuevamnte no se aprecia algún tipo de estacionalidad, pero es destacable la presencia de un mínimo en los valores a finales del 2019 seguido por una tendencia ascendente, tal como en el caso de pH.
+
+# Análisis hidrológico
+
+#### Clásico
+
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Descomposición de series de tiempo para altura en Barranqueras."
+#| out-width: 100%
+#| label: fig-desc-alt
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import seasonal_decompose, STL
+from statsmodels.tsa.stattools import adfuller
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+import warnings
+warnings.filterwarnings("ignore")
+
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df_filtrado = df[(df['Estación'] == 'Barranqueras')].sort_values('Fecha').groupby('Fecha', as_index=True).mean(numeric_only=True)
+ts = df_filtrado['Altura']
+df_final = df.asfreq('D').interpolate(method='linear')
+
+resultado = seasonal_decompose(ts, model = 'additive', period=365)
+
+def plot_decomposition(resultado):
+
+    fig = make_subplots(
+        rows=4,
+        cols=1,
+        vertical_spacing=0.06
+    )
+
+    colors = ['#ff4d6d', '#c9184a', '#ff8fab', '#ffb3c1']
+    titles = ['Observado', 'Tendencia', 'Estacional', 'Residuo']
+
+    comps = [
+        resultado.observed,
+        resultado.trend,
+        resultado.seasonal,
+        resultado.resid
+    ]
+
+    for i, (comp, color, title) in enumerate(zip(comps, colors, titles), 1):
+
+        fig.add_trace(
+            go.Scatter(
+                x=comp.index,
+                y=comp,
+                line=dict(color=color, width=2)
+            ),
+            row=i,
+            col=1
+        )
+
+        # borde negro completo
+        fig.update_xaxes(
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+        fig.update_yaxes(
+            title_text=title,   # titulo nativo del eje
+            title_standoff=10,
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+    fig.update_layout(
+        template='plotly_white',
+        height=850,
+        width=780,
+        showlegend=False,
+        paper_bgcolor='white',
+        plot_bgcolor='white',
+        margin=dict(l=80, r=30, t=30, b=30)
+    )
+
+    fig.show()
+
+plot_decomposition(resultado)
+```
+
+#### STL
+
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Descomposición de series de tiempo para altura en Barranqueras por STL."
+#| out-width: 100%
+#| label: fig-desc-alt-stl
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import seasonal_decompose, STL
+from statsmodels.tsa.stattools import adfuller
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+import warnings
+warnings.filterwarnings("ignore")
+
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df_filtrado = df[(df['Estación'] == 'Barranqueras')].sort_values('Fecha').groupby('Fecha', as_index=True).mean(numeric_only=True)
+ts = df_filtrado['Altura']
+df_final = df.asfreq('D').interpolate(method='linear')
+
+resultado = STL(ts, period=365, robust=True).fit()
+
+def plot_decomposition(resultado):
+
+    fig = make_subplots(
+        rows=4,
+        cols=1,
+        vertical_spacing=0.06
+    )
+
+    colors = ['#ff4d6d', '#c9184a', '#ff8fab', '#ffb3c1']
+    titles = ['Observado', 'Tendencia', 'Estacional', 'Residuo']
+
+    comps = [
+        resultado.observed,
+        resultado.trend,
+        resultado.seasonal,
+        resultado.resid
+    ]
+
+    for i, (comp, color, title) in enumerate(zip(comps, colors, titles), 1):
+
+        fig.add_trace(
+            go.Scatter(
+                x=comp.index,
+                y=comp,
+                line=dict(color=color, width=2)
+            ),
+            row=i,
+            col=1
+        )
+
+        # borde negro completo
+        fig.update_xaxes(
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+        fig.update_yaxes(
+            title_text=title,   # titulo nativo del eje
+            title_standoff=10,
+            showline=True,
+            mirror=True,
+            linecolor='black',
+            linewidth=1,
+            row=i,
+            col=1
+        )
+
+    fig.update_layout(
+        template='plotly_white',
+        height=850,
+        width=780,
+        showlegend=False,
+        paper_bgcolor='white',
+        plot_bgcolor='white',
+        margin=dict(l=80, r=30, t=30, b=30)
+    )
+
+    fig.show()
+
+plot_decomposition(resultado)
+```
+
+En ambas gráficas se puede apreciar la tendencia decreciente correspondiente a la  bajante histórica del año 2020.
+
+## Gráficas de cajas y bigotes
+
+```{python}
+#| echo: false
+# Lectura de datos
+import pandas as pd
+import plotly.express as px
+```
+
+## Empedrado
+::: {.panel-tabset}
+
+### Altura
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de altura."
+#| out-width: 100%
+#| label: fig-box-alt-emp
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Empedrado')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes', as_index=False, observed=False)['Altura'].sum()
+
+fig = px.box(df, x="Mes", y="Altura", points="all")
+fig.show()
+```
+
+### Turbidez
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de altura."
+#| out-width: 100%
+#| label: fig-box-turb-emp
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Empedrado')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes', as_index=False, observed=False)['Turbidez'].sum()
+
+fig = px.box(df, x="Mes", y="Turbidez", points="all")
+fig.show()
+```
+
+### pH
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de pH."
+#| out-width: 100%
+#| label: fig-box-pH-emp
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Empedrado')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes', as_index=False, observed=False)['pH'].sum()
+
+fig = px.box(df, x="Mes", y="pH", points="all")
+fig.show()
+```
+
+:::
+
+## Isla del Cerrito
+
+::: {.panel-tabset}
+
+### Altura
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de altura."
+#| out-width: 100%
+#| label: fig-box-alt-isla
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Isla del Cerrito')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes', as_index=False, observed=False)['Altura'].sum()
+
+fig = px.box(df, x="Mes", y="Altura", points="all")
+fig.show()
+```
+
+### Turbidez
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de altura."
+#| out-width: 100%
+#| label: fig-box-turb-isla
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Isla del Cerrito')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes', as_index=False, observed=False)['Turbidez'].sum()
+
+fig = px.box(df, x="Mes", y="Turbidez", points="all")
+fig.show()
+```
+
+### pH
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de pH."
+#| out-width: 100%
+#| label: fig-box-pH-isla
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Isla del Cerrito')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes', as_index=False, observed=False)['pH'].sum()
+
+fig = px.box(df, x="Mes", y="pH", points="all")
+fig.show()
+```
+
+:::
+
+## Itatí
+
+::: {.panel-tabset}
+
+### Altura
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de altura."
+#| out-width: 100%
+#| label: fig-box-alt-it
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Itatí')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes', as_index=False, observed=False)['Altura'].sum()
+
+fig = px.box(df, x="Mes", y="Altura", points="all")
+fig.show()
+```
+
+### Turbidez
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de altura."
+#| out-width: 100%
+#| label: fig-box-turb-it
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Itatí')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes', as_index=False, observed=False)['Turbidez'].sum()
+
+fig = px.box(df, x="Mes", y="Turbidez", points="all")
+fig.show()
+```
+
+### pH
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de pH."
+#| out-width: 100%
+#| label: fig-box-pH-it
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Itatí')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes', as_index=False, observed=False)['pH'].sum()
+
+fig = px.box(df, x="Mes", y="pH", points="all")
+fig.show()
+```
+
+:::
+
+## Barranqueras
+
+::: {.panel-tabset}
+
+### Altura
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de altura."
+#| out-width: 100%
+#| label: fig-box-alt
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Barranqueras')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes')['Altura'].sum()
+
+fig = px.box(df, x="Mes", y="Altura")
+fig.show()
+```
+
+### Turbidez
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de turbidez."
+#| out-width: 100%
+#| label: fig-box-turb
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Barranqueras')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes')['Turbidez'].sum()
+
+fig = px.box(df, x="Mes", y="Turbidez")
+fig.show()
+```
+
+### pH
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de pH."
+#| out-width: 100%
+#| label: fig-box-ph
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Barranqueras')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes')['pH'].sum()
+
+fig = px.box(df, x="Mes", y="pH")
+fig.show()
+```
+
+### Alcalinidad
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de Alcalinidad."
+#| out-width: 100%
+#| label: fig-box-alc
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Barranqueras')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes')['Alcalinidad'].sum()
+
+fig = px.box(df, x="Mes", y="Alcalinidad")
+fig.show()
+```
+
+### Conductividad
+```{python}
+#| fig-align: center
+#| echo: false
+#| fig-cap: "Box-plot de Conductividad."
+#| out-width: 100%
+#| label: fig-box-cond
+df = pd.read_excel('datos/GEMSTAT_SAMEEP_ALTURAS.xlsx')
+df['Fecha'] = pd.to_datetime(df['Fecha'])
+df= df[(df['Estación'] == 'Barranqueras')]
+
+orden_meses = ['January', 'February', 'March', 'April', 'May', 'June', 
+               'July', 'August', 'September', 'October', 'November', 'December']
+
+df['Mes'] = pd.Categorical(df['Fecha'].dt.strftime('%B'), categories=orden_meses, ordered=True)
+
+monthly_data = df.groupby('Mes')['Conductividad'].sum()
+
+fig = px.box(df, x="Mes", y="Conductividad")
+fig.show()
+```
+:::
+

@@ -1,0 +1,28 @@
+project:
+  type: website
+
+website:
+  title: "Monitoreo 2026"
+  navbar:
+    left:
+      - href: datos.qmd
+        text: Datos
+
+format:
+  html:
+    theme:
+      - cosmo
+      - brand
+      - custom.scss
+    css: styles.css
+    toc: false
+    grid:
+      body-width: 750px
+      margin-width: 500px
+      gutter-width: 0.5em
+crossref:
+  fig-title: 'Figura'     # (Opcional) Cambia "Figure" por "Figura"
+  fig-prefix: 'fig.'
+
+
+
