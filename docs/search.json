@@ -1,0 +1,65 @@
+[
+  {
+    "objectID": "about.html",
+    "href": "about.html",
+    "title": "About",
+    "section": "",
+    "text": "About this site"
+  },
+  {
+    "objectID": "datos.html",
+    "href": "datos.html",
+    "title": "Fuentes de datos",
+    "section": "",
+    "text": "Los datos fisicoquímicos comprenden mediciones de pH, conductividad eléctrica, alcalinidad y turbidez, fueron recolectados a partir de los registros históricos del portal de datos de la platagorma global GEMStat y de los reportes operativos de la empresa SAMEEP.\nComplementariamente, la información hidrológica necesaria para el análisis se obtuvo mediante la API del Instituto Nacional del Agua (INA), específicamente en lo referente a los registros de altura hidrométrica de las estaciones locales."
+  },
+  {
+    "objectID": "datos.html#correlaciones",
+    "href": "datos.html#correlaciones",
+    "title": "Fuentes de datos",
+    "section": "Correlaciones",
+    "text": "Correlaciones\nSe presentan las correlaciones como matrices en forma de heatmap.\n\nEmpedrado\n\n\n\n\n\n\n\n\nFigura 8: Correlaciones para la estación de Empedrado.\n\n\n\n\n\nRelacionando el valor de altura hidrométrica del río con aquel del caudal, se evidencia un efecto de dilución del pH a medida que aumenta el valor del río.\n\n\nIsla del Cerrito\n\n\n\n\n\n\n\n\nFigura 9: Correlaciones para la estación de Isla del Cerrito.\n\n\n\n\n\nEn este caso no se evidencia un efecto de dilución con el pH, sino que en este caso este se encuentra levemente presente en relación a la turbidez.\n\n\nItatí\n\n\n\n\n\n\n\n\nFigura 10: Correlaciones para la estación de Itatí.\n\n\n\n\n\nSe evidencia un efecto de dilución aún más fuerte para el pH, no así para la turbidez.\n\n\nBarranqueras\n\n\n\n\n\n\n\n\nFigura 11: Correlaciones para la estación de Barranqueras.\n\n\n\n\n\nEl efecto de la dilución es el más fuerte comparado a otras estaciones, extendiencose a pH, alcalinidad y conductividad. A su vez, se encuentran fuertes relaciones entre pH y alcalinidad, conductividad y alcalinidad, y alcalinidad y turbidez."
+  },
+  {
+    "objectID": "datos.html#descomposición-de-series-temporales",
+    "href": "datos.html#descomposición-de-series-temporales",
+    "title": "Fuentes de datos",
+    "section": "Descomposición de series temporales",
+    "text": "Descomposición de series temporales\nLos datos de series temporales pueden presentar diversos patrones, y a menudo resulta útil dividir una serie temporal en varios componentes, cada uno de los cuales representa una categoría de patrón subyacente.\nSTL es un método versátil y robusto para descomponer series temporales. STL es un acrónimo de “Descomposición estacional y de tendencia mediante Loess”, mientras que Loess es un método para estimar relaciones no lineales.\nA continuación se presentan las descomposiciones de series de tiempo de distintos parámetros por el método clásico y por STL.\n\nTurbidez\n\nClásico\n\n\n\n\n                            \n                                            \n\n\nFigura 12: Descomposición de series de tiempo para la turbidez en Barranqueras.\n\n\n\n\n\n\nSTL\n\n\n\n\n                            \n                                            \n\n\nFigura 13: Descomposición de series de tiempo para la turbidez en Barranqueras por STL.\n\n\n\n\nEs posible apreciar con mayor detalle la estacionalidad de la variación de la turbidez así como una clara tendencia ascendente.\n\n\n\nAlcalinidad\n\nClásico\n\n\n\n\n                            \n                                            \n\n\nFigura 14: Descomposición de series de tiempo para alcalinidad en Barranqueras.\n\n\n\n\n\n\nSTL\n\n\n\n\n                            \n                                            \n\n\nFigura 15: Descomposición de series de tiempo para alcalinidad en Barranqueras por STL.\n\n\n\n\nNo se aprecia algún tipo de estacionalidad, pero si una clara tendencia ascendente.\n\n\n\npH\n\nClásico\n\n\n\n\n                            \n                                            \n\n\nFigura 16: Descomposición de series de tiempo para pH en Barranqueras.\n\n\n\n\n\n\nSTL\n\n\n\n\n                            \n                                            \n\n\nFigura 17: Descomposición de series de tiempo para pH en Barranqueras por STL.\n\n\n\n\nNo se aprecia algún tipo de estacionalidad, pero es destacable la presencia de un mínimo en los valores a finales del 2019.\n\n\n\nConductividad\n\nClásico\n\n\n\n\n                            \n                                            \n\n\nFigura 18: Descomposición de series de tiempo para conductividad en Barranqueras.\n\n\n\n\n\n\nSTL\n\n\n\n\n                            \n                                            \n\n\nFigura 19: Descomposición de series de tiempo para conductividad en Barranqueras por STL.\n\n\n\n\nNuevamnte no se aprecia algún tipo de estacionalidad, pero es destacable la presencia de un mínimo en los valores a finales del 2019 seguido por una tendencia ascendente, tal como en el caso de pH."
+  },
+  {
+    "objectID": "datos.html#gráficas-de-cajas-y-bigotes",
+    "href": "datos.html#gráficas-de-cajas-y-bigotes",
+    "title": "Fuentes de datos",
+    "section": "Gráficas de cajas y bigotes",
+    "text": "Gráficas de cajas y bigotes"
+  },
+  {
+    "objectID": "datos.html#empedrado-1",
+    "href": "datos.html#empedrado-1",
+    "title": "Fuentes de datos",
+    "section": "Empedrado",
+    "text": "Empedrado\n\nAlturaTurbidezpH\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 22: Box-plot de altura.\n\n\n\n\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 23: Box-plot de altura.\n\n\n\n\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 24: Box-plot de pH."
+  },
+  {
+    "objectID": "datos.html#isla-del-cerrito-1",
+    "href": "datos.html#isla-del-cerrito-1",
+    "title": "Fuentes de datos",
+    "section": "Isla del Cerrito",
+    "text": "Isla del Cerrito\n\nAlturaTurbidezpH\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 25: Box-plot de altura.\n\n\n\n\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 26: Box-plot de altura.\n\n\n\n\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 27: Box-plot de pH."
+  },
+  {
+    "objectID": "datos.html#itatí-1",
+    "href": "datos.html#itatí-1",
+    "title": "Fuentes de datos",
+    "section": "Itatí",
+    "text": "Itatí\n\nAlturaTurbidezpH\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 28: Box-plot de altura.\n\n\n\n\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 29: Box-plot de altura.\n\n\n\n\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 30: Box-plot de pH."
+  },
+  {
+    "objectID": "datos.html#barranqueras-1",
+    "href": "datos.html#barranqueras-1",
+    "title": "Fuentes de datos",
+    "section": "Barranqueras",
+    "text": "Barranqueras\n\nAlturaTurbidezpHAlcalinidadConductividad\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 31: Box-plot de altura.\n\n\n\n\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 32: Box-plot de turbidez.\n\n\n\n\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 33: Box-plot de pH.\n\n\n\n\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 34: Box-plot de Alcalinidad.\n\n\n\n\n\n\n\n\n\n\n                            \n                                            \n\n\nFigura 35: Box-plot de Conductividad."
+  }
+]
